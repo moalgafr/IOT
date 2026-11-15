@@ -1,0 +1,62 @@
+# frozen_string_literal: true
+
+TEAM_LOGIN = ENV.fetch("IOT_LOGIN", "moalgafr")
+K3S_VERSION = ENV.fetch("K3S_VERSION", "v1.35.10+k3s1")
+K3S_TOKEN = ENV.fetch("K3S_TOKEN", "iot-p1-development-token")
+
+BOX_NAME = "rockylinux-10.2-official"
+BOX_URL = "https://download.rockylinux.org/pub/rocky/10.2/images/x86_64/" \
+          "Rocky-10-Vagrant-Vbox-10.2-20260525.0.x86_64.vagrant.virtualbox.box"
+BOX_SHA256 = "5bd6cb282523eece1923d23e3c22dd7cb875b8d9df72c395d77a8d9e48f2bbc9"
+
+SERVER_IP = "192.168.56.110"
+WORKER_IP = "192.168.56.111"
+
+machines = {
+  "#{TEAM_LOGIN}S" => {
+    ip: SERVER_IP,
+    role: :server,
+    provisioner: "scripts/install_server.sh",
+    args: [SERVER_IP, K3S_TOKEN, K3S_VERSION]
+  },
+  "#{TEAM_LOGIN}SW" => {
+    ip: WORKER_IP,
+    role: :worker,
+    provisioner: "scripts/install_worker.sh",
+    args: [WORKER_IP, SERVER_IP, K3S_TOKEN, K3S_VERSION]
+  }
+}.freeze
+
+Vagrant.configure("2") do |config|
+  config.vm.box = BOX_NAME
+  config.vm.box_url = BOX_URL
+  config.vm.box_download_checksum_type = "sha256"
+  config.vm.box_download_checksum = BOX_SHA256
+  config.vm.boot_timeout = 600
+  config.ssh.insert_key = true
+
+  # Provisioner scripts are uploaded by Vagrant, so a shared project folder is
+  # unnecessary and cannot be broken by mismatched VirtualBox Guest Additions.
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  machines.each do |name, machine|
+    config.vm.define name, primary: machine[:role] == :server do |node|
+      node.vm.hostname = name
+      node.vm.network "private_network", ip: machine[:ip]
+
+      node.vm.provider "virtualbox" do |virtualbox|
+        virtualbox.name = name
+        virtualbox.cpus = 1
+        virtualbox.memory = 1024
+        # The official box imports with legacy/no paravirtualization. An
+        # explicit Linux clock provider avoids severe clock drift when nested.
+        virtualbox.customize ["modifyvm", :id, "--paravirt-provider", "kvm"]
+      end
+
+      # Vagrant recreates the EL10 host-only connection on each startup;
+      # reapply its no-default-route setting after networking is configured.
+      node.vm.provision "shell", name: "common", path: "scripts/common.sh", run: "always"
+      node.vm.provision "shell", path: machine[:provisioner], args: machine[:args]
+    end
+  end
+end
