@@ -29,9 +29,9 @@ apt-get install -y --no-install-recommends \
 VAGRANT_VERSION=2.4.9
 VAGRANT_DEB="vagrant_${VAGRANT_VERSION}-1_amd64.deb"
 VAGRANT_SHA256=42d830d05e6e9e647f8a5c854d9f5295e319dac74edd37d54b97b4f29cbbd70d
-VBOX_VERSION=7.2.6
-VBOX_DEB="virtualbox-7.2_${VBOX_VERSION}-172322~Ubuntu~noble_amd64.deb"
-VBOX_SHA256=6040ce0bdedec6e33778e09ee076e19ac07d47d5dfc7e2d8d3219eeb4e420cb6
+VBOX_VERSION=7.2.22
+VBOX_DEB="virtualbox-7.2_${VBOX_VERSION}-175245~Ubuntu~noble_amd64.deb"
+VBOX_SHA256=426f192dc4515cd02a687a39408c0b6b0d7741de77ff7c345efd92e6090c96ee
 DOWNLOAD_DIR="$(mktemp -d /var/tmp/iot-host-bootstrap.XXXXXX)"
 trap 'rm -f -- "${DOWNLOAD_DIR}/${VAGRANT_DEB}" "${DOWNLOAD_DIR}/${VBOX_DEB}"; rmdir -- "${DOWNLOAD_DIR}"' EXIT
 curl -4 -fL --retry 3 --connect-timeout 15 --max-time 600 \

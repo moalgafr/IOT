@@ -4,10 +4,10 @@ TEAM_LOGIN = ENV.fetch("IOT_LOGIN", "moalgafr")
 K3S_VERSION = ENV.fetch("K3S_VERSION", "v1.35.10+k3s1")
 K3S_TOKEN = ENV.fetch("K3S_TOKEN", "iot-p1-development-token")
 
-BOX_NAME = "rockylinux-10.2-official"
-BOX_URL = "https://download.rockylinux.org/pub/rocky/10.2/images/x86_64/" \
-          "Rocky-10-Vagrant-Vbox-10.2-20260525.0.x86_64.vagrant.virtualbox.box"
-BOX_SHA256 = "5bd6cb282523eece1923d23e3c22dd7cb875b8d9df72c395d77a8d9e48f2bbc9"
+BOX_NAME = "rockylinux-10.3-official"
+BOX_URL = "https://download.rockylinux.org/pub/rocky/10/images/x86_64/" \
+          "Rocky-10-Vagrant-Vbox-10.3-20261112.0.x86_64.vagrant.virtualbox.box"
+BOX_SHA256 = "fada788c989a56d2e82668b1b09b4bbb9460f578b15f1e92b5b3052c5284a7ff"
 
 SERVER_IP = "192.168.56.110"
 WORKER_IP = "192.168.56.111"
@@ -33,6 +33,9 @@ Vagrant.configure("2") do |config|
   config.vm.box_download_checksum_type = "sha256"
   config.vm.box_download_checksum = BOX_SHA256
   config.vm.boot_timeout = 600
+  # Graceful shutdown latency varied widely while the nested one-vCPU K3s
+  # server was busy. Allow its database stop ample host wall time.
+  config.vm.graceful_halt_timeout = 300
   config.ssh.insert_key = true
 
   # Provisioner scripts are uploaded by Vagrant, so a shared project folder is
@@ -48,9 +51,11 @@ Vagrant.configure("2") do |config|
         virtualbox.name = name
         virtualbox.cpus = 1
         virtualbox.memory = 1024
-        # The official box imports with legacy/no paravirtualization. An
-        # explicit Linux clock provider avoids severe clock drift when nested.
-        virtualbox.customize ["modifyvm", :id, "--paravirt-provider", "kvm"]
+        # Avoid the KVM paravirtual clock and nested TSC calibration, both of
+        # which proved unreliable with Rocky 10.3 in this nested setup. HPET is
+        # slower but gives the one-CPU lab a stable independent clock source.
+        virtualbox.customize ["modifyvm", :id, "--paravirt-provider", "minimal"]
+        virtualbox.customize ["modifyvm", :id, "--hpet", "on"]
       end
 
       # Vagrant recreates the EL10 host-only connection on each startup;

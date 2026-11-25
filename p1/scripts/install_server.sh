@@ -6,7 +6,7 @@ CLUSTER_TOKEN="${2:?cluster token is required}"
 K3S_VERSION="${3:?K3s version is required}"
 NODE_NAME="$(hostname | tr '[:upper:]' '[:lower:]')"
 PRIVATE_INTERFACE="$(ip -o -4 address show | awk -v expected="${SERVER_IP}" \
-  '{ split($4, address, "/"); if (address[1] == expected) { print $2; exit } }')"
+  '{ split($4, address, "/"); if (!found && address[1] == expected) { print $2; found = 1 } }')"
 [[ -n "${PRIVATE_INTERFACE}" ]] || {
   echo "No interface has the required server IP ${SERVER_IP}" >&2
   exit 1

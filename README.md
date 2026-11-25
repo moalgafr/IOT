@@ -1,17 +1,18 @@
 # Inception-of-Things — progress and resuming work
 
-Status snapshot: **2026-11-15**. Subject reviewed: **IoT version 4.1**,
+Status snapshot: **2026-11-25**. Subject reviewed: **IoT version 4.1**,
 general guidelines, Part 1, and submission requirements.
 
-Part 1 is implemented and previously passed live checks. No missing Part 1
-technical requirement was found during the subject comparison. Parts 2 and 3
-have not been implemented yet.
+Part 1's source environment was rebuilt from scratch. After a later physical
+hypervisor failure during stress testing, its server disk was recovered into a
+new VDI and the running cluster was revalidated. Parts 2 and 3 have not been
+implemented yet.
 
 | Area | Status at this checkpoint |
 | --- | --- |
-| Part 1 — K3s and Vagrant | Implemented; live startup, graceful restart, and networking checks passed |
-| Current VM state | Outer VM `moalgafr-iot-host` reports `aborted`; a fresh startup/check is pending |
-| GitHub publication | Part 1 source and progress notes published on `main` in [moalgafr/IOT](https://github.com/moalgafr/IOT) |
+| Part 1 — K3s and Vagrant | Rebuilt and recovered; strict and overlay checks pass |
+| Current VM state | Outer host and both inner VMs are running; exactly two nodes are `Ready` |
+| GitHub repository | Part 1 source and validation records: [moalgafr/IOT](https://github.com/moalgafr/IOT), branch `main` |
 | Part 2 — three applications | Not started |
 | Part 3 — K3d and Argo CD | Not started |
 | Peer evaluation | Pending |
@@ -22,52 +23,46 @@ have not been implemented yet.
 | --- | --- |
 | Project environment inside a host VM | Ubuntu host VM with nested VirtualBox and Vagrant |
 | Two machines managed by Vagrant | `moalgafrS` and `moalgafrSW`, with the required uppercase hostname suffixes |
-| Latest stable distribution | Rocky Linux 10.2; current stable release checked on 2026-11-15 against the [official release information](https://docs.rockylinux.org/latest/releases/) |
-| Explicit distribution-published box URL | Official Rocky download URL with a pinned SHA-256 checksum |
+| Latest stable distribution | Rocky Linux 10.3, from the official Rocky download site |
+| Explicit distribution-published box URL | Official Rocky box URL with a pinned SHA-256 checksum |
 | Recommended minimal guest resources | 1 CPU and 1024 MB RAM per machine |
-| Dedicated network interfaces and addresses | Host-only interfaces: server `192.168.56.110`, worker `192.168.56.111` |
-| Passwordless SSH | Vagrant-managed keys verified on both machines |
-| K3s server/controller and agent | Correct services and roles; exactly two expected nodes reached `Ready` |
-| Install and use kubectl | Working cluster queries and readiness checks |
+| Dedicated network interfaces and addresses | Server `192.168.56.110`, worker `192.168.56.111` |
+| Passwordless SSH | Vagrant-managed keys connect to both machines |
+| K3s server/controller and agent | K3s `v1.35.10+k3s1`; exactly two expected nodes are `Ready` |
+| Install and use kubectl | Cluster queries and readiness checks pass |
 | Required repository layout | `p1/Vagrantfile`, `p1/scripts/`, and `p1/confs/` |
 
-The saved live checks also passed after a graceful halt/restart, and test pods
-communicated across both nodes with no packet loss. All 31 offline regression
-cases and shell/Ruby syntax checks passed. See [the validation record](p1/VALIDATION.md)
-and [the Part 1 setup guide](p1/README.md) for details.
+Kubernetes displays lowercase node names (`moalgafrs`, `moalgafrsw`); the
+VM/OS hostnames retain their required uppercase suffixes. An agent shown with
+role `<none>` is expected. All 31 offline regression cases and shell/Ruby syntax
+checks pass. The rebuilt cluster's cross-node overlay-network test also passed
+in both directions with no packet loss and removed its temporary namespace.
+See [the validation record](p1/VALIDATION.md) and [the Part 1 setup
+guide](p1/README.md).
 
-These results describe previous tests. They do not establish that the currently
-aborted host has recovered. Kubernetes displays lowercase node names
-(`moalgafrs`, `moalgafrsw`); the VM/OS hostnames retain the required uppercase
-suffixes. An agent shown with role `<none>` is expected.
+## Use the rebuilt environment
 
-## Resume on this workstation
+The physical workstation currently runs VirtualBox 7.2.6. Its outer VM is
+`moalgafr-iot-host` (UUID `40c245df-590c-40c0-83e9-11478aaf8257`). Inside that
+Ubuntu VM, the pinned tools are VirtualBox 7.2.22 and Vagrant 2.4.9.
 
-Run these commands from the repository root on the physical workstation.
-Start the outer host only if it is not already running:
+Prolonged nested halt/reboot testing exposed an instability in the physical
+VirtualBox 7.2.6 host: it aborted the outer VM with a ring-0 assertion after an
+asynchronous disk-flush error. Upgrade the **physical** hypervisor to 7.2.22
+before repeating that stress workload. This is a precaution based on the
+observed 7.2.6 failure, not proof that 7.2.22 fixes that assertion.
+
+Run these commands from the repository root on the physical workstation:
 
 ```sh
-VBoxManage list runningvms
+# Start the outer host only if it is stopped.
 VBoxManage startvm moalgafr-iot-host --type headless
-```
-
-Wait for the host to boot, retrying the following check until it succeeds:
-
-```sh
 ./p1/scripts/host_ssh.sh true
-```
 
-Then copy the Part 1 source, start its machines, and check the cluster:
-
-```sh
+# Copy current source, then start and check the inner machines sequentially.
 ./p1/scripts/host_sync.sh
-./p1/scripts/host_ssh.sh 'cd /home/iot/IOT/p1 && vagrant status && vagrant up --no-parallel && ./scripts/check.sh'
+./p1/scripts/host_ssh.sh 'cd /home/iot/IOT/p1 && vagrant up --no-parallel && ./scripts/check.sh'
 ```
-
-Use normal `vagrant up` so the common provisioner reapplies the private-network
-route fix. This is the first recovery step; recovery from an aborted host has
-not been tested. If it fails, inspect the VM state and logs before recreating
-machines.
 
 Optional cross-node network verification and offline checker tests:
 
@@ -76,32 +71,35 @@ Optional cross-node network verification and offline checker tests:
 bash p1/scripts/tests/check_test.sh
 ```
 
-The outer VM's disks, SSH key, and detailed logs are in
-`/goinfre/moalgafr/iot-p1`, outside Git. That scratch directory can be cleaned
-by the school; Git contains the source needed to recreate the environment,
-not a copy of the running VMs. See the Part 1 guide for replacement-host setup.
+For a clean shutdown, stop the server and worker sequentially before stopping
+the outer VM. Observed nested shutdown latency varied widely under load, so the
+Vagrant configuration allows up to 300 seconds for a graceful halt:
+
+```sh
+./p1/scripts/host_ssh.sh 'cd /home/iot/IOT/p1 && vagrant halt moalgafrS && vagrant halt moalgafrSW'
+./p1/scripts/host_ssh.sh 'sudo shutdown -h now'
+```
+
+The outer VM's disks and SSH key are in `/goinfre/moalgafr/iot-p1`, outside
+Git. This is scratch storage and can be cleaned by the school. Git contains the
+source needed to recreate the environment, not a backup of the running VMs.
 
 ## Next work
 
-1. Restart and recheck Part 1 before demonstrating it.
-2. Implement Part 2 under `p2/`: one K3s server VM, three applications, host-based
+1. Implement Part 2 under `p2/`: one K3s server VM, three applications, host-based
    Ingress routing (`app1.com` to app1, `app2.com` to app2, other hosts to app3),
    and three replicas of app2.
-3. Implement Part 3 under `p3/`: K3d, Argo CD, and a Git-driven application
+2. Implement Part 3 under `p3/`: K3d, Argo CD, and a Git-driven application
    version update in the `dev` namespace.
 
-Part 2 reuses the server name and IP from Part 1. Plan the VM naming/provider
-configuration and keep the Part 1 machines halted when running Part 2 to avoid
-conflicts. The current `host_sync.sh` copies only `.gitignore` and `p1/`; extend
-the workflow when adding later parts.
+Part 2 reuses the server name and IP from Part 1. Keep the Part 1 machines halted
+while running Part 2 to avoid conflicts. The current `host_sync.sh` copies only
+`.gitignore` and `p1/`; extend that workflow when adding later parts.
 
 ## GitHub access
 
 The repository is private. Sign in as `moalgafr` or another authorized user to
-view it. Publication used the connected GitHub app after repository access was
-enabled. Command-line Git authentication on this workstation still needs to be
-configured before ordinary `git pull` or `git push` will work; the app connection
-does not configure terminal credentials.
+view it. Git operations require authentication as an authorized repository user.
 
 The subject requires submission to the assigned Git repository. Its separate
 public GitHub repository requirement belongs to Part 3, where the repository
