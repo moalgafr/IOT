@@ -5,16 +5,20 @@ general guidelines, Part 1, and submission requirements.
 
 Part 1's source environment was rebuilt from scratch. After a later physical
 hypervisor failure during stress testing, its server disk was recovered into a
-new VDI and the running cluster was revalidated. Parts 2 and 3 have not been
-implemented yet.
+new VDI and the running cluster was revalidated.
+
+**2026-11-28:** Part 2 implemented and validated from a clean `vagrant up`
+(see [p2/README.md](p2/README.md)). Part 3 groundwork is done: tool installer,
+K3d cluster, Argo CD, and the app manifests, validated on Ubuntu 24.04. The
+GitHub-driven sync is still pending (see [p3/README.md](p3/README.md)).
 
 | Area | Status at this checkpoint |
 | --- | --- |
 | Part 1 — K3s and Vagrant | Rebuilt and recovered; strict and overlay checks pass |
 | Current VM state | Outer host and both inner VMs are running; exactly two nodes are `Ready` |
 | GitHub repository | Part 1 source and validation records: [moalgafr/IOT](https://github.com/moalgafr/IOT), branch `main` |
-| Part 2 — three applications | Not started |
-| Part 3 — K3d and Argo CD | Not started |
+| Part 2 — three applications | Done; `p2/scripts/check.sh` passes (routing, 3 replicas of app2) |
+| Part 3 — K3d and Argo CD | In progress; needs the public GitHub repo for the Argo CD source |
 | Peer evaluation | Pending |
 
 ## Part 1 requirement check
@@ -86,15 +90,16 @@ source needed to recreate the environment, not a backup of the running VMs.
 
 ## Next work
 
-1. Implement Part 2 under `p2/`: one K3s server VM, three applications, host-based
-   Ingress routing (`app1.com` to app1, `app2.com` to app2, other hosts to app3),
-   and three replicas of app2.
-2. Implement Part 3 under `p3/`: K3d, Argo CD, and a Git-driven application
-   version update in the `dev` namespace.
+1. Re-run Part 2 inside the outer Linux host VM before the defense
+   (`./p1/scripts/host_sync.sh` now also copies `p2/` and `p3/`), with the
+   Part 1 VMs halted first.
+2. Finish Part 3: create the public GitHub repository (its name must contain a
+   team login), push `p3/confs/app/*` to its `manifests/` directory, set
+   `repoURL` in `p3/confs/application.yaml`, then validate the v1 to v2 update.
 
 Part 2 reuses the server name and IP from Part 1. Keep the Part 1 machines halted
-while running Part 2 to avoid conflicts. The current `host_sync.sh` copies only
-`.gitignore` and `p1/`; extend that workflow when adding later parts.
+while running Part 2 to avoid conflicts. `.gitattributes` forces LF line endings
+on scripts, the Vagrantfile, and YAML, so a Windows checkout cannot break them on Linux.
 
 ## GitHub access
 
