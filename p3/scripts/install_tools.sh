@@ -3,7 +3,8 @@
 # Docker Engine, kubectl, and K3d. Safe to re-run.
 set -Eeuo pipefail
 
-KUBECTL_VERSION="${KUBECTL_VERSION:-v1.37.3}"
+# Within the supported +/-1 minor skew of the K3s v1.35 cluster.
+KUBECTL_VERSION="${KUBECTL_VERSION:-v1.35.11}"
 K3D_VERSION="${K3D_VERSION:-v5.9.0}"
 
 [[ "${EUID}" -eq 0 ]] || exec sudo -E bash "$0" "$@"

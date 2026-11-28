@@ -2,7 +2,7 @@
 
 No Vagrant here. Run everything directly inside the project VM (Ubuntu/Debian):
 
-1. `scripts/install_tools.sh` installs Docker Engine, `kubectl` (`v1.37.3`,
+1. `scripts/install_tools.sh` installs Docker Engine, `kubectl` (`v1.35.11`,
    checksum-verified), and K3d (`v5.9.0`). It is safe to re-run.
 2. `scripts/setup.sh` does the cluster setup:
    - creates the K3d cluster `iot` with K3s `v1.35.10-k3s1` (the same as Parts

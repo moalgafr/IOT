@@ -25,6 +25,9 @@ if ! k3d cluster list "${CLUSTER_NAME}" >/dev/null 2>&1; then
     --image "${K3S_IMAGE}" \
     --port "8888:8888@loadbalancer" \
     --wait
+else
+  # Re-run on an existing cluster: make sure it is running (no-op if it is).
+  k3d cluster start "${CLUSTER_NAME}" --wait
 fi
 
 # Merge the cluster into the caller's kubeconfig. k3d may have run through
@@ -49,16 +52,30 @@ kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=600s
 kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=600s
 
 if [[ -n "${REPO_URL}" ]]; then
-  sed "s|^\([[:space:]]*repoURL:\).*|\1 ${REPO_URL}|" "${CONFS}/application.yaml" |
+  # Escape characters that are special in a sed replacement.
+  ESCAPED_URL="$(printf '%s' "${REPO_URL}" | sed 's/[\\&|]/\\&/g')"
+  sed "s|^\([[:space:]]*repoURL:\).*|\1 ${ESCAPED_URL}|" "${CONFS}/application.yaml" |
     kubectl apply -f -
 else
   kubectl apply -f "${CONFS}/application.yaml"
 fi
+kubectl -n argocd annotate application wil-playground \
+  argocd.argoproj.io/refresh=normal --overwrite >/dev/null
 
+# Trust Argo CD's own verdict, not just the presence of a Deployment: a stale
+# Deployment can outlive a repoURL that no longer resolves.
 echo "Waiting for Argo CD to sync the application into namespace dev..."
 synced=false
 for _ in $(seq 1 120); do
-  if kubectl -n dev get deployment wil-playground >/dev/null 2>&1; then
+  # The status must describe the repo now in the spec, not an earlier one.
+  status="$(kubectl -n argocd get application wil-playground \
+    -o jsonpath='{.status.sync.status}/{.status.health.status}' 2>/dev/null || true)"
+  wanted_repo="$(kubectl -n argocd get application wil-playground \
+    -o jsonpath='{.spec.source.repoURL}' 2>/dev/null || true)"
+  compared_repo="$(kubectl -n argocd get application wil-playground \
+    -o jsonpath='{.status.sync.comparedTo.source.repoURL}' 2>/dev/null || true)"
+  if [[ "${status}" == "Synced/Healthy" && -n "${wanted_repo}" && \
+        "${compared_repo}" == "${wanted_repo}" ]]; then
     kubectl -n dev rollout status deployment/wil-playground --timeout=300s
     synced=true
     break
@@ -66,8 +83,8 @@ for _ in $(seq 1 120); do
   sleep 5
 done
 if [[ "${synced}" != true ]]; then
-  echo "Argo CD did not deploy the application. Inspect it with:" >&2
-  echo "  kubectl -n argocd describe application wil-playground" >&2
+  echo "Argo CD did not sync the application (last status: ${status:-none})." >&2
+  echo "Inspect it with: kubectl -n argocd describe application wil-playground" >&2
   exit 1
 fi
 

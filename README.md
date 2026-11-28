@@ -15,7 +15,7 @@ public GitHub repo has not been created yet (see [p3/README.md](p3/README.md)).
 | Area | Status at this checkpoint |
 | --- | --- |
 | Part 1 — K3s and Vagrant | Rebuilt and recovered; strict and overlay checks pass |
-| Current VM state | Outer host and both inner VMs are running; exactly two nodes are `Ready` |
+| Current VM state | School workstation: as of 2026-11-25, see below. A second test bench (Windows PC, 2026-11-28) holds its own outer VM; there, Part 1 was destroyed to run Part 2 |
 | GitHub repository | Part 1 source and validation records: [moalgafr/IOT](https://github.com/moalgafr/IOT), branch `main` |
 | Part 2 — three applications | Done; validated nested and on Windows ([record](p2/VALIDATION.md)) |
 | Part 3 — K3d and Argo CD | Scripts validated end to end with a local git stand-in; needs the public GitHub repo |
@@ -46,7 +46,7 @@ guide](p1/README.md).
 
 ## Use the rebuilt environment
 
-The physical workstation currently runs VirtualBox 7.2.6. Its outer VM is
+The school workstation (as of 2026-11-25) runs VirtualBox 7.2.6. Its outer VM is
 `moalgafr-iot-host` (UUID `40c245df-590c-40c0-83e9-11478aaf8257`). Inside that
 Ubuntu VM, the pinned tools are VirtualBox 7.2.22 and Vagrant 2.4.9.
 
@@ -90,9 +90,10 @@ source needed to recreate the environment, not a backup of the running VMs.
 
 ## Next work
 
-1. Re-run Part 2 inside the outer Linux host VM before the defense
-   (`./p1/scripts/host_sync.sh` now also copies `p2/` and `p3/`), with the
-   Part 1 VMs destroyed first.
+1. On the school workstation, re-run Parts 1–3 once before the defense
+   (`./p1/scripts/host_sync.sh` now also copies `p2/` and `p3/`). They already
+   passed in an equivalent nested setup on another PC (see
+   [p2/VALIDATION.md](p2/VALIDATION.md)), but not on the school machine.
 2. Finish Part 3: create the public GitHub repository (its name must contain a
    team login), push `p3/confs/app/*` to its `manifests/` directory, set
    `repoURL` in `p3/confs/application.yaml`, then validate the v1 to v2 update.
