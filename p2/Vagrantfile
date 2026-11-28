@@ -42,6 +42,9 @@ Vagrant.configure("2") do |config|
     server.vm.provision "shell", name: "k3s-server", path: "scripts/install_server.sh",
                                  args: [SERVER_IP, K3S_VERSION]
     # Upload the Kubernetes manifests, then apply them on every provision.
+    # Clear the target first: uploading a directory into an existing one would
+    # nest it (/tmp/iot-confs/confs) and leave stale manifests in place.
+    server.vm.provision "shell", name: "clear-confs", inline: "rm -rf /tmp/iot-confs"
     server.vm.provision "file", source: "confs", destination: "/tmp/iot-confs"
     server.vm.provision "shell", name: "apps", path: "scripts/deploy_apps.sh",
                                  args: ["/tmp/iot-confs"]

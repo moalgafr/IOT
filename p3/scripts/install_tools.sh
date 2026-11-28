@@ -46,7 +46,7 @@ fi
 
 # K3d: K3s (a lightweight Kubernetes) running inside Docker containers.
 if [[ "$(k3d version 2>/dev/null | awk '/^k3d version/ { print $3 }')" != "${K3D_VERSION}" ]]; then
-  curl -fsSL https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh |
+  curl -fsSL "https://raw.githubusercontent.com/k3d-io/k3d/${K3D_VERSION}/install.sh" |
     TAG="${K3D_VERSION}" bash
 fi
 

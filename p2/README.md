@@ -37,8 +37,11 @@ p2/
 
 ## Run
 
-Part 2 reuses Part 1's server name and IP. **Halt or destroy the Part 1 VMs
-first.**
+Part 2 reuses Part 1's server name and IP. **Destroy the Part 1 VMs first**
+(`cd ../p1 && vagrant destroy -f`). Halting is not enough. VirtualBox
+refuses to register a second VM named `moalgafrS` ("A VirtualBox machine with
+the name 'moalgafrS' already exists"); this was tested on 2026-11-28. The name
+is kept because the subject requires login + `S` for this machine.
 
 ```sh
 cd p2

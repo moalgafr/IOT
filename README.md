@@ -7,18 +7,18 @@ Part 1's source environment was rebuilt from scratch. After a later physical
 hypervisor failure during stress testing, its server disk was recovered into a
 new VDI and the running cluster was revalidated.
 
-**2026-11-28:** Part 2 implemented and validated from a clean `vagrant up`
-(see [p2/README.md](p2/README.md)). Part 3 groundwork is done: tool installer,
-K3d cluster, Argo CD, and the app manifests, validated on Ubuntu 24.04. The
-GitHub-driven sync is still pending (see [p3/README.md](p3/README.md)).
+**2026-11-28:** Parts 1–3 were validated in a nested outer-VM setup like
+the school's; see [p2/VALIDATION.md](p2/VALIDATION.md). Part 2 is complete.
+Part 3's GitOps flow was tested against a temporary local git server. Its
+public GitHub repo has not been created yet (see [p3/README.md](p3/README.md)).
 
 | Area | Status at this checkpoint |
 | --- | --- |
 | Part 1 — K3s and Vagrant | Rebuilt and recovered; strict and overlay checks pass |
 | Current VM state | Outer host and both inner VMs are running; exactly two nodes are `Ready` |
 | GitHub repository | Part 1 source and validation records: [moalgafr/IOT](https://github.com/moalgafr/IOT), branch `main` |
-| Part 2 — three applications | Done; `p2/scripts/check.sh` passes (routing, 3 replicas of app2) |
-| Part 3 — K3d and Argo CD | In progress; needs the public GitHub repo for the Argo CD source |
+| Part 2 — three applications | Done; validated nested and on Windows ([record](p2/VALIDATION.md)) |
+| Part 3 — K3d and Argo CD | Scripts validated end to end with a local git stand-in; needs the public GitHub repo |
 | Peer evaluation | Pending |
 
 ## Part 1 requirement check
@@ -92,13 +92,14 @@ source needed to recreate the environment, not a backup of the running VMs.
 
 1. Re-run Part 2 inside the outer Linux host VM before the defense
    (`./p1/scripts/host_sync.sh` now also copies `p2/` and `p3/`), with the
-   Part 1 VMs halted first.
+   Part 1 VMs destroyed first.
 2. Finish Part 3: create the public GitHub repository (its name must contain a
    team login), push `p3/confs/app/*` to its `manifests/` directory, set
    `repoURL` in `p3/confs/application.yaml`, then validate the v1 to v2 update.
 
-Part 2 reuses the server name and IP from Part 1. Keep the Part 1 machines halted
-while running Part 2 to avoid conflicts. `.gitattributes` forces LF line endings
+Part 2 reuses the server name and IP from Part 1. Run `vagrant destroy -f` in
+`p1/` before `vagrant up` in `p2/`. Halting is not enough, because VirtualBox
+rejects a second VM named `moalgafrS` (tested). `.gitattributes` forces LF line endings
 on scripts, the Vagrantfile, and YAML, so a Windows checkout cannot break them on Linux.
 
 ## GitHub access

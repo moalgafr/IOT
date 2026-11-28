@@ -5,6 +5,10 @@ set -Eeuo pipefail
 
 CLUSTER_NAME="${CLUSTER_NAME:-iot}"
 ARGOCD_VERSION="${ARGOCD_VERSION:-v3.6.3}"
+# Same K3s release as Parts 1 and 2, instead of k3d's built-in default.
+K3S_IMAGE="${K3S_IMAGE:-rancher/k3s:v1.35.10-k3s1}"
+# Optional: override the repoURL written in confs/application.yaml.
+REPO_URL="${REPO_URL:-}"
 CONFS="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../confs" && pwd -P)"
 
 K3D_BIN="$(command -v k3d)" || {
@@ -18,12 +22,22 @@ k3d() { ${DOCKER_SUDO:-} "${K3D_BIN}" "$@"; }
 if ! k3d cluster list "${CLUSTER_NAME}" >/dev/null 2>&1; then
   # Port 8888 on this VM -> K3d load balancer -> the app's LoadBalancer service.
   k3d cluster create "${CLUSTER_NAME}" \
+    --image "${K3S_IMAGE}" \
     --port "8888:8888@loadbalancer" \
     --wait
 fi
+
+# Merge the cluster into the caller's kubeconfig. k3d may have run through
+# sudo, which would otherwise leave the credentials in root's home only.
 mkdir -p "${HOME}/.kube"
-k3d kubeconfig get "${CLUSTER_NAME}" >"${HOME}/.kube/config"
-chmod 600 "${HOME}/.kube/config"
+touch "${HOME}/.kube/config"
+NEW_CONFIG="$(mktemp)"
+MERGED_CONFIG="$(mktemp)"
+k3d kubeconfig get "${CLUSTER_NAME}" >"${NEW_CONFIG}"
+KUBECONFIG="${NEW_CONFIG}:${HOME}/.kube/config" kubectl config view --flatten >"${MERGED_CONFIG}"
+install -m 600 "${MERGED_CONFIG}" "${HOME}/.kube/config"
+rm -f -- "${NEW_CONFIG}" "${MERGED_CONFIG}"
+kubectl config use-context "k3d-${CLUSTER_NAME}"
 
 kubectl apply -f "${CONFS}/namespaces.yaml"
 
@@ -34,16 +48,28 @@ kubectl -n argocd rollout status deployment/argocd-server --timeout=600s
 kubectl -n argocd rollout status deployment/argocd-repo-server --timeout=600s
 kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=600s
 
-kubectl apply -f "${CONFS}/application.yaml"
+if [[ -n "${REPO_URL}" ]]; then
+  sed "s|^\([[:space:]]*repoURL:\).*|\1 ${REPO_URL}|" "${CONFS}/application.yaml" |
+    kubectl apply -f -
+else
+  kubectl apply -f "${CONFS}/application.yaml"
+fi
 
 echo "Waiting for Argo CD to sync the application into namespace dev..."
+synced=false
 for _ in $(seq 1 120); do
   if kubectl -n dev get deployment wil-playground >/dev/null 2>&1; then
     kubectl -n dev rollout status deployment/wil-playground --timeout=300s
+    synced=true
     break
   fi
   sleep 5
 done
+if [[ "${synced}" != true ]]; then
+  echo "Argo CD did not deploy the application. Inspect it with:" >&2
+  echo "  kubectl -n argocd describe application wil-playground" >&2
+  exit 1
+fi
 
 kubectl get ns
 kubectl -n dev get pods
