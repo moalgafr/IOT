@@ -1,0 +1,49 @@
+# frozen_string_literal: true
+
+TEAM_LOGIN = ENV.fetch("IOT_LOGIN", "moalgafr")
+K3S_VERSION = ENV.fetch("K3S_VERSION", "v1.35.10+k3s1")
+
+BOX_NAME = "rockylinux-10.3-official"
+BOX_URL = "https://download.rockylinux.org/pub/rocky/10/images/x86_64/" \
+          "Rocky-10-Vagrant-Vbox-10.3-20261112.0.x86_64.vagrant.virtualbox.box"
+BOX_SHA256 = "fada788c989a56d2e82668b1b09b4bbb9460f578b15f1e92b5b3052c5284a7ff"
+
+SERVER_NAME = "#{TEAM_LOGIN}S"
+SERVER_IP = "192.168.56.110"
+
+Vagrant.configure("2") do |config|
+  config.vm.box = BOX_NAME
+  config.vm.box_url = BOX_URL
+  config.vm.box_download_checksum_type = "sha256"
+  config.vm.box_download_checksum = BOX_SHA256
+  config.vm.boot_timeout = 600
+  config.vm.graceful_halt_timeout = 300
+  config.ssh.insert_key = true
+
+  # Provisioners and manifests are uploaded explicitly; no shared folder is
+  # needed, so Guest Additions mismatches cannot break provisioning.
+  config.vm.synced_folder ".", "/vagrant", disabled: true
+
+  config.vm.define SERVER_NAME, primary: true do |server|
+    server.vm.hostname = SERVER_NAME
+    server.vm.network "private_network", ip: SERVER_IP
+
+    server.vm.provider "virtualbox" do |virtualbox|
+      virtualbox.name = SERVER_NAME
+      # One K3s server plus Traefik and five pods: 2 vCPUs keep the API server
+      # responsive (1 vCPU caused apply timeouts), 2 GB leaves memory headroom.
+      virtualbox.cpus = 2
+      virtualbox.memory = 2048
+      virtualbox.customize ["modifyvm", :id, "--paravirt-provider", "minimal"]
+      virtualbox.customize ["modifyvm", :id, "--hpet", "on"]
+    end
+
+    server.vm.provision "shell", name: "common", path: "scripts/common.sh", run: "always"
+    server.vm.provision "shell", name: "k3s-server", path: "scripts/install_server.sh",
+                                 args: [SERVER_IP, K3S_VERSION]
+    # Upload the Kubernetes manifests, then apply them on every provision.
+    server.vm.provision "file", source: "confs", destination: "/tmp/iot-confs"
+    server.vm.provision "shell", name: "apps", path: "scripts/deploy_apps.sh",
+                                 args: ["/tmp/iot-confs"]
+  end
+end
