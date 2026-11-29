@@ -37,7 +37,7 @@ directory with automated sync, prune, and self-heal enabled.
   push `confs/app/*.yaml` into a `manifests/` directory there.
 - [ ] Put that repo's URL in `confs/application.yaml` (`repoURL`), or pass
   `REPO_URL=https://github.com/<user>/<repo>.git ./scripts/setup.sh`.
-  With the placeholder, `setup.sh` intentionally fails after about 10 minutes.
+  With the placeholder, `setup.sh` stops at once with a message saying so.
 
 ## Defense flow (once the repo is set)
 

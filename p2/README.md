@@ -15,7 +15,7 @@ by the HTTP `Host` header through K3s' bundled Traefik Ingress controller:
 
 The box is the same official Rocky 10.3 box as Part 1: `box_url` points to
 `download.rockylinux.org`, and its SHA-256 checksum is pinned. Each app uses
-the `paulbouwer/hello-kubernetes:1.10` image with a different `MESSAGE`. The
+the `paulbouwer/hello-kubernetes:1.11.0` image with a different `MESSAGE`. The
 page shows `Hello from appN.` and the name of the pod that served it.
 
 ## Layout

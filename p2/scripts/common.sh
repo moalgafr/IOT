@@ -136,6 +136,21 @@ fi
 # avoids blocking the Kubernetes API, Flannel VXLAN, and kubelet traffic.
 systemctl disable --now firewalld 2>/dev/null || true
 
+# OpenSSH 9.8+ penalises a source address whose connections exceed
+# LoginGraceTime. All Vagrant SSH traffic arrives from the NAT gateway
+# 10.0.2.2, and Vagrant's boot-time probes can leave such connections open.
+# One penalty then blocked `vagrant ssh` for minutes (observed 2026-11-28).
+# Exempt only that gateway; every other source keeps the default penalties.
+SSHD_DROPIN=/etc/ssh/sshd_config.d/10-iot-vagrant-nat.conf
+SSHD_SETTING='PerSourcePenaltyExemptList 10.0.2.2'
+if sshd -T 2>/dev/null | grep -qi '^persourcepenalties' &&
+    [[ "$(cat "${SSHD_DROPIN}" 2>/dev/null)" != "${SSHD_SETTING}" ]]; then
+  printf '%s\n' "${SSHD_SETTING}" >"${SSHD_DROPIN}"
+  chmod 600 "${SSHD_DROPIN}"
+  sshd -t
+  systemctl reload sshd
+fi
+
 swapoff -a
 sed -ri '/^[^#].*[[:space:]]swap[[:space:]]/s/^/# /' /etc/fstab
 

@@ -1,4 +1,4 @@
-# Part 2 and Part 3 validation (2026-11-28)
+# Parts 1–3 validation (2026-11-28, re-run 2026-11-29)
 
 These are observed results, not guarantees. Unless a test is marked
 otherwise, it ran in the same nested layout as the school workstation:
@@ -35,8 +35,12 @@ review compared these claims with the logs and the corrections were made.
 | `sudo kubectl` on the server † | `command not found`: sudo's PATH lacks `/usr/local/bin`. Use plain `kubectl` |
 | `kubectl` on the worker † | Fails (no admin kubeconfig on an agent). Demonstrate from the server |
 
-The cause of the single SSH failure was not found, and it did not
-reproduce. If it happens during the defense, re-run the checker.
+Likely cause of the single SSH failure, found on 2026-11-29: OpenSSH 9.9 in
+the Rocky guest penalised Vagrant's NAT address 10.0.2.2 after a boot-time
+connection exceeded `LoginGraceTime`, then dropped every new SSH connection
+for minutes (seen in the sshd journal on a Part 2 build). `common.sh` now
+exempts only 10.0.2.2 from those penalties. In the 2026-11-29 re-run, sshd
+logged no penalties on any guest.
 
 ## Part 2
 
@@ -80,7 +84,7 @@ own status, and kubectl is pinned to the 1.35 line):
 | Delete the deployment by hand | Argo CD recreated it (self-heal); still `v2` |
 | `scripts/argocd_ui.sh` | `https://localhost:8080` returned HTTP 200 |
 | `k3d cluster stop`, then `setup.sh` | Cluster restarted; passed, app still `v2` |
-| `setup.sh` re-run **without** `REPO_URL` (placeholder) | Failed as intended: exit 1 after 642 s, status `Unknown`. The earlier version wrongly passed here, misled by stale status |
+| `setup.sh` re-run **without** `REPO_URL` (placeholder) | Failed as intended: exit 1 after 642 s, status `Unknown`. The earlier version wrongly passed here, misled by stale status. Superseded on 2026-11-29: the placeholder is now refused at once (exit 1 in 0 s) |
 | `scripts/cleanup.sh` | Exit 0: no k3d containers left, `k3d-iot` context removed from kubeconfig |
 | `REPO_URL` containing `&`, `\|`, `\` | Substituted literally (run on Linux) |
 
@@ -89,3 +93,48 @@ steps, Argo CD watched a temporary repo on the outer VM, served by
 `git http-backend`, the same smart-HTTP protocol GitHub uses. It was
 selected with `REPO_URL=…` and was test-only. The GitHub URL itself is not
 tested.
+
+## Re-run on 2026-11-29 (after the fixes below)
+
+Three changes were made after a Part 2 cross-check, then all three parts
+were re-tested in the same nested setup, one after another:
+
+1. **App image:** `paulbouwer/hello-kubernetes:1.10` showed a banner on every
+   page saying it is deprecated with known vulnerabilities. All three apps now
+   use `1.11.0`. Its upgrade guide says the port and `MESSAGE` setting are
+   unchanged.
+2. **SSH lockout:** see the Part 1 note above. The fix is in `common.sh`,
+   which Parts 1 and 2 share.
+3. **No fatal deadlines:** provisioning and `setup.sh` no longer fail when a
+   wait runs out of time. They wait until ready and print `Still waiting for
+   … (Ns)` every 30 s. `kubectl rollout status` uses `--timeout=0` (kubectl:
+   "zero means never"). Downloads have no total cap; only a stalled transfer
+   is retried. Vagrant requires a finite `boot_timeout`, so it is now 3600 s
+   (`IOT_BOOT_TIMEOUT` overrides it). The self-test checkers still fail fast.
+
+| Test | Result |
+| --- | --- |
+| Shell syntax, 31 offline Part 1 tests | Passed |
+| P3 placeholder `repoURL`, with and without `REPO_URL` | Refused at once, exit 1 |
+| P3 end to end (local git stand-in) | Passed in 380 s: v1, auto-sync to v2 in 219 s, self-heal, UI HTTP 200 |
+| P3 `k3d cluster stop`, then `setup.sh` | Passed in 41 s; app still `v2` |
+| P3 `cleanup.sh` | Exit 0, no k3d clusters left |
+| P2 fresh `vagrant up` | Passed in 627 s. The Traefik wait printed 6 `Still waiting` lines (about 3 min), so the new waits were used |
+| P2 `check.sh`, 3 runs | 3/3 passed |
+| P2 pages | Served by `hello-kubernetes:1.11.0`; no deprecation banner; app1/app2/app3 routing correct |
+| P2 `vagrant reload`, then `check.sh` | Reload 314 s; check passed 183 s later (attempt 5) |
+| P1 fresh `vagrant up --no-parallel` | Passed in 816 s |
+| P1 `check.sh`, 3 runs, the first right after `up` | 3/3 passed |
+| P1 `check_network.sh` | Passed, 0% loss |
+| sshd penalty lines in the guest journals | 0 on every guest |
+
+Run on Windows directly before the nested run: P2 fresh build and 3/3
+checks passed with the image and SSH changes, and the post-reboot check
+passed on attempt 2.
+
+**Incident during testing:** on 2026-11-28 the outer VM stopped with a
+VirtualBox "Guru Meditation" (`VERR_VMM_RING0_ASSERTION` in
+`pgmPoolMonitorInsert`) during a nested Part 2 reboot. This was on the test
+PC's VirtualBox 7.2.16, not in project code. The outer VM was powered off and
+restarted, and the full re-run above passed. The school machine's README
+records a similar ring-0 assertion on VirtualBox 7.2.6.

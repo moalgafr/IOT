@@ -45,7 +45,7 @@ IMAGE_SHA256=04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94
 mkdir -- "${STATE_DIRECTORY}"
 trap 'echo "Creation stopped. Files and any registered VM are retained in ${STATE_DIRECTORY}; inspect them before retrying with a fresh directory." >&2' ERR
 
-curl -4 -fL --retry 3 --connect-timeout 15 --max-time 1800 \
+curl -4 -fL --retry 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60 \
   "${IMAGE_URL}" -o "${STATE_DIRECTORY}/ubuntu-cloud.img"
 if ! printf '%s  %s\n' "${IMAGE_SHA256}" "${STATE_DIRECTORY}/ubuntu-cloud.img" | sha256sum -c -; then
   die "Ubuntu checksum mismatch. Files retained in ${STATE_DIRECTORY}; verify the source before updating the pin."

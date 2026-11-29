@@ -34,12 +34,12 @@ VBOX_DEB="virtualbox-7.2_${VBOX_VERSION}-175245~Ubuntu~noble_amd64.deb"
 VBOX_SHA256=426f192dc4515cd02a687a39408c0b6b0d7741de77ff7c345efd92e6090c96ee
 DOWNLOAD_DIR="$(mktemp -d /var/tmp/iot-host-bootstrap.XXXXXX)"
 trap 'rm -f -- "${DOWNLOAD_DIR}/${VAGRANT_DEB}" "${DOWNLOAD_DIR}/${VBOX_DEB}"; rmdir -- "${DOWNLOAD_DIR}"' EXIT
-curl -4 -fL --retry 3 --connect-timeout 15 --max-time 600 \
+curl -4 -fL --retry 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60 \
   "https://download.virtualbox.org/virtualbox/${VBOX_VERSION}/${VBOX_DEB}" \
   -o "${DOWNLOAD_DIR}/${VBOX_DEB}"
 printf '%s  %s\n' "${VBOX_SHA256}" "${DOWNLOAD_DIR}/${VBOX_DEB}" | sha256sum -c -
 apt-get install -y --no-install-recommends "${DOWNLOAD_DIR}/${VBOX_DEB}"
-curl -4 -fL --retry 3 --connect-timeout 15 --max-time 600 \
+curl -4 -fL --retry 5 --connect-timeout 30 --speed-limit 1024 --speed-time 60 \
   "https://releases.hashicorp.com/vagrant/${VAGRANT_VERSION}/${VAGRANT_DEB}" \
   -o "${DOWNLOAD_DIR}/${VAGRANT_DEB}"
 printf '%s  %s\n' "${VAGRANT_SHA256}" "${DOWNLOAD_DIR}/${VAGRANT_DEB}" | sha256sum -c -
