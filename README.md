@@ -9,8 +9,11 @@ new VDI and the running cluster was revalidated.
 
 **2026-11-28:** Parts 1–3 were validated in a nested outer-VM setup like
 the school's; see [p2/VALIDATION.md](p2/VALIDATION.md). Part 2 is complete.
-Part 3's GitOps flow was tested against a temporary local git server. Its
-public GitHub repo has not been created yet (see [p3/README.md](p3/README.md)).
+Part 3's GitOps flow was tested against a temporary local git server.
+
+**2026-12-06:** Part 3's public GitHub repo now exists:
+[RuhanGi/mgoltay-iot](https://github.com/RuhanGi/mgoltay-iot). The v1 to v2
+update was validated against it (see [p3/README.md](p3/README.md)).
 
 | Area | Status at this checkpoint |
 | --- | --- |
@@ -18,7 +21,7 @@ public GitHub repo has not been created yet (see [p3/README.md](p3/README.md)).
 | Current VM state | School workstation: as of 2026-11-25, see below. A second test bench (Windows PC, 2026-11-28) holds its own outer VM; there, Part 1 was destroyed to run Part 2 |
 | GitHub repository | Part 1 source and validation records: [moalgafr/IOT](https://github.com/moalgafr/IOT), branch `main` |
 | Part 2 — three applications | Done; validated nested and on Windows ([record](p2/VALIDATION.md)) |
-| Part 3 — K3d and Argo CD | Scripts validated end to end with a local git stand-in; needs the public GitHub repo |
+| Part 3 — K3d and Argo CD | Validated end to end with the public repo [RuhanGi/mgoltay-iot](https://github.com/RuhanGi/mgoltay-iot) (2026-12-06) |
 | Peer evaluation | Pending |
 
 ## Part 1 requirement check
@@ -94,9 +97,9 @@ source needed to recreate the environment, not a backup of the running VMs.
    (`./p1/scripts/host_sync.sh` now also copies `p2/` and `p3/`). They already
    passed in an equivalent nested setup on another PC (see
    [p2/VALIDATION.md](p2/VALIDATION.md)), but not on the school machine.
-2. Finish Part 3: create the public GitHub repository (its name must contain a
-   team login), push `p3/confs/app/*` to its `manifests/` directory, set
-   `repoURL` in `p3/confs/application.yaml`, then validate the v1 to v2 update.
+2. Before the defense, set the public repo
+   [RuhanGi/mgoltay-iot](https://github.com/RuhanGi/mgoltay-iot) back to `v1`
+   (commit and push), so the v1 to v2 update can be shown live.
 
 Part 2 reuses the server name and IP from Part 1. Run `vagrant destroy -f` in
 `p1/` before `vagrant up` in `p2/`. Halting is not enough, because VirtualBox
@@ -110,4 +113,5 @@ view it. Git operations require authentication as an authorized repository user.
 
 The subject requires submission to the assigned Git repository. Its separate
 public GitHub repository requirement belongs to Part 3, where the repository
-name must include a team member's login.
+name must include a team member's login: that repository is
+[RuhanGi/mgoltay-iot](https://github.com/RuhanGi/mgoltay-iot).

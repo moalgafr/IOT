@@ -8,8 +8,8 @@ metadata:
 spec:
   project: default
   source:
-    # TODO: public repo whose name contains a team member's login.
-    repoURL: https://github.com/REPLACE_ME/REPLACE_ME.git
+    # Public repo; its name contains the team login "mgoltay".
+    repoURL: https://github.com/RuhanGi/mgoltay-iot.git
     targetRevision: HEAD
     path: manifests
   destination:

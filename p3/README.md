@@ -23,9 +23,11 @@ without VMs.
 
 The app is Wil's `wil42/playground` (port 8888, tags `v1` and `v2`). Its manifests are in
 `confs/app/`: a Deployment and a `LoadBalancer` Service on port 8888. They
-must be pushed to a **public GitHub repository whose name contains a team
-member's login**, under a `manifests/` directory. Argo CD watches that
-directory with automated sync, prune, and self-heal enabled.
+are copied to the **public GitHub repository
+[RuhanGi/mgoltay-iot](https://github.com/RuhanGi/mgoltay-iot)** (its name
+contains the team login `mgoltay`), under a `manifests/` directory. Argo CD
+watches that directory with automated sync, prune, and self-heal enabled.
+To change the app version, edit the public repo, not `confs/app/`.
 
 ## Status
 
@@ -33,13 +35,17 @@ directory with automated sync, prune, and self-heal enabled.
   (v1, then push v2, then automatic sync, plus self-heal). Tested end to end on
   Ubuntu 24.04 against a **temporary local git server** that stood in for
   GitHub. See [../p2/VALIDATION.md](../p2/VALIDATION.md#part-3-in-the-outer-ubuntu-2404-vm).
-- [ ] Create the public GitHub repo (its name must contain a team login) and
-  push `confs/app/*.yaml` into a `manifests/` directory there.
-- [ ] Put that repo's URL in `confs/application.yaml` (`repoURL`), or pass
-  `REPO_URL=https://github.com/<user>/<repo>.git ./scripts/setup.sh`.
-  With the placeholder, `setup.sh` stops at once with a message saying so.
+- [x] Public GitHub repo created: `RuhanGi/mgoltay-iot`, with
+  `manifests/deployment.yaml` and `manifests/service.yaml`.
+- [x] `repoURL` in `confs/application.yaml` points to it. `REPO_URL=…` can
+  still override it for a test.
+- [x] GitOps flow with GitHub itself (2026-12-06, Windows 11 laptop, nested
+  Ubuntu 24.04 VM): `setup.sh` synced the app, `curl` returned `v1`; after
+  pushing `v2` to the public repo, `curl` returned `v2` with no manual step.
+- [ ] Before the defense: set the public repo back to `v1` (commit and push),
+  then re-run this flow on the school workstation.
 
-## Defense flow (once the repo is set)
+## Defense flow
 
 ```sh
 sudo ./scripts/install_tools.sh
@@ -48,7 +54,7 @@ kubectl get ns
 kubectl -n dev get pods
 curl http://localhost:8888/            # {"status":"ok", "message": "v1"}
 
-# In the public repo clone:
+# In a clone of https://github.com/RuhanGi/mgoltay-iot:
 sed -i 's/playground:v1/playground:v2/' manifests/deployment.yaml
 git commit -am v2 && git push
 # Argo CD polls about every 3 minutes (210 s in testing). Click Refresh in the UI
