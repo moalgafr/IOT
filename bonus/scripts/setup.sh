@@ -112,7 +112,7 @@ kubectl -n argocd rollout status statefulset/argocd-application-controller --tim
 gitlab_ready() {
   [[ "$(kubectl -n gitlab get deployment gitlab -o jsonpath='{.status.readyReplicas}' 2>/dev/null)" == 1 ]]
 }
-echo "Waiting for GitLab (first boot: about 10 minutes; later starts: a few)..."
+echo "Waiting for GitLab (first boot: about 5 minutes)..."
 wait_until "GitLab to become ready" gitlab_ready
 
 kubectl get ns

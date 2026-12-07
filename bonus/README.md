@@ -48,9 +48,42 @@ address shown in its clone links.
 Measured on the 6 GB, 4 vCPU Ubuntu VM: the whole Part 3 lab uses about
 1.75 GB. GitLab needs about 2.5–3 GB once running (its request is 2 GiB and its
 limit 4 GiB). The image takes 5.5 GB in Docker, plus the same again inside the
-cluster. Plan for about 15 GB of free disk. The first boot creates the
-database and takes about 10 minutes. Later starts take a few minutes. Only one
-lab runs at a time, because both use port 8888.
+cluster. Plan for about 15 GB of free disk. Only one lab runs at a time,
+because both use port 8888.
+
+Measured on 2026-12-07 (Windows 11 laptop, nested Ubuntu VM, image already
+downloaded): `setup.sh` on a fresh cluster took **6 min 42 s**: about 2 min to
+load the image into the cluster, then about 4.5 min for GitLab's first boot
+(database creation). Once the project exists, v1 deploys in about 20 s, and v2
+a few seconds after a refresh. Running at the same time: 1.7 GB of RAM still
+available, swap almost unused.
+
+`setup.sh` waits until GitLab's sign-in page actually loads. The image's own
+`gitlab-healthcheck` was not used for this: it reports healthy before the first
+boot has configured GitLab.
+
+On a new machine, download the image before the defense
+(`docker pull gitlab/gitlab-ce:19.6.2-ce.0`, about 1.4 GB). `setup.sh` loads
+it from Docker into the cluster.
+
+## Questions to expect
+
+- **Why Omnibus and not the Helm chart?** The chart runs about ten pods and
+  needs 8–10 GB of RAM; Omnibus fits in the same 6 GB VM. The subject allows
+  Helm but does not require it.
+- **How does Argo CD reach GitLab?** Through Kubernetes DNS:
+  `gitlab.gitlab.svc.cluster.local:8181` is the `gitlab` Service in namespace
+  `gitlab`. Humans use `localhost:8181`, which is the same Service via the
+  K3d load balancer.
+- **Why is the project public?** So Argo CD can read it without credentials.
+  A private project would need a GitLab access token, stored in a repository
+  Secret in Argo CD.
+- **What changed compared to Part 3?** Only where the manifests live:
+  `repoURL` points to GitLab instead of GitHub. The app, the namespaces and
+  Argo CD itself are the same.
+- **What happens on `git push`?** Argo CD polls the repository (about every
+  3 minutes, or immediately after a refresh), sees a new commit, compares it
+  with the cluster, and applies the difference. Nobody runs `kubectl apply`.
 
 ## Run it
 
