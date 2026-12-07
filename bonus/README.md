@@ -91,7 +91,9 @@ Then, in GitLab (`http://localhost:8181`, user `root`):
 cd /tmp/mgoltay-iot
 sed -i 's/playground:v1/playground:v2/' manifests/deployment.yaml
 git commit -am v2 && git push
-# Argo CD polls about every 3 minutes; click Refresh in its UI to sync sooner.
+# Argo CD polls about every 3 minutes. To check now, click Refresh in its UI or run:
+kubectl -n argocd annotate application wil-playground argocd.argoproj.io/refresh=normal --overwrite
+kubectl -n dev get pods -w        # a new pod (new hash) replaces the old one
 curl http://localhost:8888/       # {"status":"ok", "message": "v2"}
 ```
 

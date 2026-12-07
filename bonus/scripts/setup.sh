@@ -78,10 +78,17 @@ command kubectl config use-context "${CONTEXT}"
 
 # The GitLab image is about 1.4 GB to download. Load it from the VM's Docker
 # instead of pulling it inside the cluster, and only once per cluster.
-if ! docker exec "k3d-${CLUSTER_NAME}-server-0" crictl inspecti "docker.io/${GITLAB_IMAGE}" >/dev/null 2>&1; then
+# (Not "k3d image import": with Docker's containerd image store it saves
+# references to other platforms' layers, the node's import fails, and k3d
+# still reports success. Saving only this machine's platform avoids that.)
+NODE="k3d-${CLUSTER_NAME}-server-0"
+in_cluster() { docker exec "${NODE}" crictl inspecti "docker.io/${GITLAB_IMAGE}" >/dev/null 2>&1; }
+if ! in_cluster; then
   docker image inspect "${GITLAB_IMAGE}" >/dev/null 2>&1 || docker pull "${GITLAB_IMAGE}"
   echo "Loading ${GITLAB_IMAGE} into the cluster (a few minutes)..."
-  k3d image import "${GITLAB_IMAGE}" --cluster "${CLUSTER_NAME}"
+  docker save --platform "$(docker version -f '{{.Server.Os}}/{{.Server.Arch}}')" "${GITLAB_IMAGE}" |
+    docker exec -i "${NODE}" ctr -n k8s.io images import - || true
+  in_cluster || echo "Could not load the image; the cluster will download it from Docker Hub instead."
 fi
 
 kubectl apply -f "${CONFS}/namespaces.yaml"
