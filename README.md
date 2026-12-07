@@ -22,6 +22,7 @@ update was validated against it (see [p3/README.md](p3/README.md)).
 | GitHub repository | Part 1 source and validation records: [moalgafr/IOT](https://github.com/moalgafr/IOT), branch `main` |
 | Part 2 — three applications | Done; validated nested and on Windows ([record](p2/VALIDATION.md)) |
 | Part 3 — K3d and Argo CD | Validated end to end with the public repo [RuhanGi/mgoltay-iot](https://github.com/RuhanGi/mgoltay-iot) (2026-12-06) |
+| Bonus — local GitLab | GitLab CE 19.6.2 in namespace `gitlab`, in its own K3d cluster `bonus`; v1 to v2 validated through it from a fresh cluster (2026-12-07). See [bonus/README.md](bonus/README.md) |
 | Peer evaluation | Pending |
 
 ## Part 1 requirement check
@@ -100,6 +101,10 @@ source needed to recreate the environment, not a backup of the running VMs.
 2. Before the defense, set the public repo
    [RuhanGi/mgoltay-iot](https://github.com/RuhanGi/mgoltay-iot) back to `v1`
    (commit and push), so the v1 to v2 update can be shown live.
+3. Bonus, on the school workstation: run `docker pull gitlab/gitlab-ce:19.6.2-ce.0`
+   once in the outer VM, then do one full run of [bonus/README.md](bonus/README.md).
+   Part 3 and the bonus both use port 8888: stop one cluster before starting
+   the other (`k3d cluster stop iot` or `k3d cluster stop bonus`).
 
 Part 2 reuses the server name and IP from Part 1. Run `vagrant destroy -f` in
 `p1/` before `vagrant up` in `p2/`. Halting is not enough, because VirtualBox
