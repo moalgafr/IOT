@@ -1,0 +1,16 @@
+# argocd: Argo CD itself. dev: the application Argo CD deploys.
+# gitlab: the local GitLab that replaces GitHub (required by the subject).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dev
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gitlab

@@ -1,0 +1,104 @@
+# Bonus — Part 3 with a local GitLab
+
+The Part 3 lab (K3d, Argo CD, the `wil42/playground` app in `dev`), but Argo CD
+reads the app's manifests from a **GitLab running inside the cluster**, in
+namespace `gitlab`, instead of GitHub. Everything is in this folder: it has
+its own K3d cluster (`bonus`) and never uses `p3/`.
+
+## Pieces
+
+| Namespace | What | Why |
+| --- | --- | --- |
+| `gitlab` | GitLab CE `19.6.2` (official `gitlab/gitlab-ce` image, latest release when written) | The Git server that replaces GitHub |
+| `argocd` | Argo CD `v3.6.3` | Watches the GitLab project and applies it to `dev` |
+| `dev` | `wil42/playground` (`v1` / `v2`, port 8888) | The application |
+
+GitLab runs as **one pod** using GitLab's all-in-one "Omnibus" image, which
+bundles the web app (Puma), background jobs (Sidekiq), PostgreSQL, Redis,
+Gitaly (repository storage) and nginx. We chose it over the official GitLab
+Helm chart, which splits GitLab into about ten pods and needs roughly 8–10 GB
+of RAM. The Omnibus image runs in the same 6 GB VM as Part 3. Settings for
+`gitlab.rb` are passed in the `GITLAB_OMNIBUS_CONFIG` variable
+([confs/gitlab.yaml](confs/gitlab.yaml)): one Puma process, 10 Sidekiq
+threads, and monitoring, container registry and KAS turned off.
+
+GitLab's data is on two persistent volumes (K3s's built-in `local-path`
+storage), so projects survive `k3d cluster stop` / `start`. They are deleted
+with the cluster.
+
+## Addresses
+
+```
+Windows browser ──ssh tunnel──► VM localhost:8181 ──k3d load balancer──► Service gitlab:8181 ──► pod :80
+Argo CD (in cluster) ────────────────────────────► gitlab.gitlab.svc.cluster.local:8181 ─────► pod :80
+```
+
+| From | GitLab | App | Argo CD UI |
+| --- | --- | --- | --- |
+| The VM | `http://localhost:8181` | `http://localhost:8888` | `./scripts/argocd_ui.sh`, then `https://localhost:8080` |
+| Windows | `ssh -p 22220 -L 8181:localhost:8181 -L 8080:localhost:8080 iot@127.0.0.1`, then the same URLs | — | — |
+| Inside the cluster | `http://gitlab.gitlab.svc.cluster.local:8181` | — | — |
+
+`<service>.<namespace>.svc.cluster.local` is Kubernetes' internal DNS name for
+a Service. GitLab's `external_url` is `http://localhost:8181`, which is the
+address shown in its clone links.
+
+## Resources
+
+Measured on the 6 GB, 4 vCPU Ubuntu VM: the whole Part 3 lab uses about
+1.75 GB. GitLab needs about 2.5–3 GB once running (its request is 2 GiB and its
+limit 4 GiB). The image takes 5.5 GB in Docker, plus the same again inside the
+cluster. Plan for about 15 GB of free disk. The first boot creates the
+database and takes about 10 minutes. Later starts take a few minutes. Only one
+lab runs at a time, because both use port 8888.
+
+## Run it
+
+Inside the VM, from this folder:
+
+```sh
+k3d cluster stop iot              # Part 3 off (restart it later with p3/scripts/setup.sh)
+sudo ./scripts/install_tools.sh   # Docker, kubectl, k3d (safe to re-run)
+./scripts/setup.sh                # cluster "bonus", Argo CD, GitLab; prints both passwords
+```
+
+Then, in GitLab (`http://localhost:8181`, user `root`):
+
+1. **New project → Create blank project**, name `mgoltay-iot`, visibility
+   **Public**, so Argo CD can read it without credentials.
+2. Push the app's manifests:
+
+   ```sh
+   git clone http://localhost:8181/root/mgoltay-iot.git /tmp/mgoltay-iot
+   cd /tmp/mgoltay-iot
+   mkdir -p manifests && cp ~/IOT/bonus/confs/app/*.yaml manifests/
+   git add manifests && git commit -m v1 && git push   # user root + password
+   ```
+
+3. Connect Argo CD and wait for the sync:
+
+   ```sh
+   cd ~/IOT/bonus && ./scripts/deploy_app.sh
+   curl http://localhost:8888/       # {"status":"ok", "message": "v1"}
+   ```
+
+   With another project name, run
+   `REPO_URL=http://gitlab.gitlab.svc.cluster.local:8181/root/<name>.git ./scripts/deploy_app.sh`.
+
+## v1 → v2 through GitLab
+
+```sh
+cd /tmp/mgoltay-iot
+sed -i 's/playground:v1/playground:v2/' manifests/deployment.yaml
+git commit -am v2 && git push
+# Argo CD polls about every 3 minutes; click Refresh in its UI to sync sooner.
+curl http://localhost:8888/       # {"status":"ok", "message": "v2"}
+```
+
+## Stop, restart, remove
+
+```sh
+k3d cluster stop bonus            # keeps GitLab's data
+./scripts/setup.sh                # restart (re-running it is safe)
+./scripts/cleanup.sh              # delete the bonus cluster and its data
+```

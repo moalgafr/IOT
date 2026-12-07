@@ -1,0 +1,155 @@
+# Local GitLab CE in namespace "gitlab": one pod running GitLab's official
+# all-in-one ("Omnibus") image. setup.sh creates the gitlab-root-password
+# Secret before applying this file.
+#
+# Reaching it:
+#   - from inside the cluster (Argo CD): http://gitlab.gitlab.svc.cluster.local:8181
+#   - from the VM, through the K3d load balancer: http://localhost:8181
+#   - from Windows: ssh -p 22220 -L 8181:localhost:8181 iot@127.0.0.1
+#     then browse http://localhost:8181
+---
+# Persistent volumes (K3s's built-in local-path storage), so repositories,
+# users and settings survive a cluster stop/start.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gitlab-config
+  namespace: gitlab
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gitlab-data
+  namespace: gitlab
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitlab
+  namespace: gitlab
+  labels:
+    app: gitlab
+spec:
+  replicas: 1
+  # One volume, one writer: stop the old pod before starting a new one.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: gitlab
+  template:
+    metadata:
+      labels:
+        app: gitlab
+    spec:
+      containers:
+        - name: gitlab
+          # Latest GitLab CE release when this was written, pinned so every
+          # run installs the same version.
+          image: gitlab/gitlab-ce:19.6.2-ce.0
+          imagePullPolicy: IfNotPresent
+          env:
+            # Used once, when GitLab creates its database on first boot.
+            - name: GITLAB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gitlab-root-password
+                  key: password
+            # Settings for /etc/gitlab/gitlab.rb, applied at every start.
+            - name: GITLAB_OMNIBUS_CONFIG
+              value: |
+                # URL shown in the UI and in clone links (works on the VM
+                # and through the SSH tunnel from Windows).
+                external_url 'http://localhost:8181'
+                # ...but nginx inside the pod still listens on port 80; the
+                # Service maps 8181 to it.
+                nginx['listen_port'] = 80
+                nginx['listen_https'] = false
+                letsencrypt['enable'] = false
+                # A container cannot change the host's kernel settings.
+                package['modify_kernel_parameters'] = false
+
+                # Low-memory settings (GitLab docs: "Running GitLab in a
+                # memory-constrained environment").
+                puma['worker_processes'] = 0
+                sidekiq['concurrency'] = 10
+                gitlab_rails['env'] = { 'MALLOC_CONF' => 'dirty_decay_ms:1000,muzzy_decay_ms:1000' }
+
+                # Turn off what a Git server for Argo CD does not need.
+                prometheus_monitoring['enable'] = false
+                registry['enable'] = false
+                gitlab_rails['registry_enabled'] = false
+                gitlab_kas['enable'] = false
+                gitlab_rails['usage_ping_enabled'] = false
+          ports:
+            - name: http
+              containerPort: 80
+          # Ready only when GitLab answers. No liveness probe: the first
+          # boot (database setup) can take 10+ minutes, and a liveness
+          # probe would restart it in the middle.
+          readinessProbe:
+            exec:
+              command: ["/opt/gitlab/bin/gitlab-healthcheck", "--fail", "--max-time", "10"]
+            initialDelaySeconds: 60
+            periodSeconds: 15
+            timeoutSeconds: 15
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 500m
+              memory: 2Gi
+            # A hard cap so GitLab cannot starve Argo CD and the VM.
+            limits:
+              memory: 4Gi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/gitlab
+            - name: data
+              mountPath: /var/opt/gitlab
+            - name: logs
+              mountPath: /var/log/gitlab
+            # GitLab's docs ask for at least 256 MB of shared memory.
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: gitlab-config
+        - name: data
+          persistentVolumeClaim:
+            claimName: gitlab-data
+        - name: logs
+          emptyDir: {}
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
+---
+# LoadBalancer: K3s's built-in load balancer publishes port 8181 on the node,
+# and k3d maps the VM's port 8181 to it. Inside the cluster the same Service
+# is reachable as gitlab.gitlab.svc.cluster.local:8181.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitlab
+  namespace: gitlab
+spec:
+  type: LoadBalancer
+  selector:
+    app: gitlab
+  ports:
+    - name: http
+      port: 8181
+      targetPort: http

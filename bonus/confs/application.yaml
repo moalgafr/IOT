@@ -1,0 +1,22 @@
+# Same Argo CD application as Part 3, but the source is the local GitLab
+# instead of GitHub. The URL is GitLab's in-cluster DNS name:
+#   <service>.<namespace>.svc.cluster.local:<port>/<owner>/<project>.git
+# The GitLab project must be public, so Argo CD needs no credentials.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: wil-playground
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: http://gitlab.gitlab.svc.cluster.local:8181/root/mgoltay-iot.git
+    targetRevision: HEAD
+    path: manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: dev
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
