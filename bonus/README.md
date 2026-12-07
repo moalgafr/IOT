@@ -97,18 +97,22 @@ sudo ./scripts/install_tools.sh   # Docker, kubectl, k3d (safe to re-run)
 
 Then, in GitLab (`http://localhost:8181`, user `root`):
 
-1. **New project → Create blank project**, name `mgoltay-iot`, visibility
-   **Public**, so Argo CD can read it without credentials.
-2. Push the app's manifests:
+1. On first login, GitLab shows a "Create your first project" wizard. Click
+   **Skip**: it puts the project in a group and cannot make it Public.
+2. **New project → Create blank project**, name `mgoltay-iot`, visibility
+   **Public**, so Argo CD can read it without credentials. Leave "Initialize
+   repository with a README" checked, so the clone is not empty.
+3. Push the app's manifests:
 
    ```sh
+   rm -rf /tmp/mgoltay-iot           # a clone left from an earlier run
    git clone http://localhost:8181/root/mgoltay-iot.git /tmp/mgoltay-iot
    cd /tmp/mgoltay-iot
    mkdir -p manifests && cp ~/IOT/bonus/confs/app/*.yaml manifests/
    git add manifests && git commit -m v1 && git push   # user root + password
    ```
 
-3. Connect Argo CD and wait for the sync:
+4. Connect Argo CD and wait for the sync:
 
    ```sh
    cd ~/IOT/bonus && ./scripts/deploy_app.sh
@@ -130,6 +134,10 @@ kubectl -n dev get pods -w        # a new pod (new hash) replaces the old one
 curl http://localhost:8888/       # {"status":"ok", "message": "v2"}
 ```
 
+The new pod starts before the old one stops, so the app never goes down. The
+old pod briefly shows `Error` while it is being removed. That is normal: Wil's
+app exits with a non-zero code when Kubernetes stops it.
+
 ## Stop, restart, remove
 
 ```sh
@@ -137,3 +145,5 @@ k3d cluster stop bonus            # keeps GitLab's data
 ./scripts/setup.sh                # restart (re-running it is safe)
 ./scripts/cleanup.sh              # delete the bonus cluster and its data
 ```
+
+Back to Part 3 (GitHub): `k3d cluster stop bonus`, then `~/IOT/p3/scripts/setup.sh`.
