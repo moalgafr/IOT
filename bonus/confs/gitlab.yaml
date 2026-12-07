@@ -96,12 +96,15 @@ spec:
           ports:
             - name: http
               containerPort: 80
-          # Ready only when GitLab answers. No liveness probe: the first
-          # boot (database setup) can take 10+ minutes, and a liveness
-          # probe would restart it in the middle.
+          # Ready only when GitLab's sign-in page loads (nginx, Workhorse and
+          # Rails all answering). Not the image's gitlab-healthcheck: it
+          # reports healthy before the first boot has configured anything.
+          # No liveness probe: the first boot can take 10+ minutes, and a
+          # liveness probe would restart it in the middle.
           readinessProbe:
-            exec:
-              command: ["/opt/gitlab/bin/gitlab-healthcheck", "--fail", "--max-time", "10"]
+            httpGet:
+              path: /users/sign_in
+              port: http
             initialDelaySeconds: 60
             periodSeconds: 15
             timeoutSeconds: 15
